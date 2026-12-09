@@ -36,6 +36,15 @@ export function registerGeneLookup(server: McpServer, env?: LookupEnv): void {
 
                     const {data} = await createHpaApiFetch()({method: "GET", path: `/gene/${ensemblId}`});
 
+                    if (
+                        data === null ||
+                        typeof data !== "object" ||
+                        Array.isArray(data) ||
+                        Object.keys(data as Record<string, unknown>).length === 0
+                    ) {
+                        return createCodeModeError("INVALID_RESPONSE", "HPA gene lookup returned a malformed JSON payload");
+                    }
+
                     return createCodeModeResponse(data, {
                         meta: { fetched_at: new Date().toISOString() },
                     });

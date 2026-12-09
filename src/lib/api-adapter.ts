@@ -34,7 +34,20 @@ export function createHpaApiFetch(): ApiFetchFn {
 
         const response = await readSource(path, params);
         if (params.format === "tsv") return {status: response.status, data: response.text};
-        try { return {status: response.status, data: JSON.parse(response.text)}; }
+        let parsed: unknown;
+        try { parsed = JSON.parse(response.text); }
         catch { throw Object.assign(new Error("HPA returned invalid JSON"), {status: 502, data: {provider_response: response.text, provenance: response.provenance}}); }
+        const invalidPayload = () => Object.assign(new Error("HPA returned an invalid JSON payload"), {status: 502, data: {provider_response: response.text, provenance: response.provenance}});
+        if (parsed === null || typeof parsed !== "object") throw invalidPayload();
+        if (path.endsWith(".json")) {
+            if (Array.isArray(parsed) || Object.keys(parsed as Record<string, unknown>).length === 0) throw invalidPayload();
+        } else if (path === "/api/search_download.php") {
+            if (Array.isArray(parsed)) {
+                if (parsed.some((item) => item === null || typeof item !== "object" || Array.isArray(item))) throw invalidPayload();
+            } else if (Object.keys(parsed as Record<string, unknown>).length === 0) {
+                throw invalidPayload();
+            }
+        }
+        return {status: response.status, data: parsed};
     };
 }

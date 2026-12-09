@@ -57,6 +57,15 @@ export function registerSearch(server: McpServer, env?: SearchEnv): void {
                         {format: "tsv", data, total: null},
                         {meta: {fetched_at: new Date().toISOString()}},
                     );
+                    if (
+                        data === null ||
+                        typeof data !== "object" ||
+                        (Array.isArray(data)
+                            ? data.some((item) => item === null || typeof item !== "object" || Array.isArray(item))
+                            : Object.keys(data as Record<string, unknown>).length === 0)
+                    ) {
+                        return createCodeModeError("INVALID_RESPONSE", "HPA search returned a malformed JSON payload");
+                    }
                     const results = Array.isArray(data) ? data : [data];
                     return createCodeModeResponse(
                         { results, total: results.length },
